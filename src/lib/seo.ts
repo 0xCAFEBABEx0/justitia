@@ -93,14 +93,24 @@ export function amendmentLastmod(enforced: string | null, promulgated: string | 
 }
 
 /**
- * Whether an amendment's page is worth indexing: it changed or repealed at least one law. A page whose laws were all
- * only enacted (制定) or first recorded by houritsu (収録開始) shows no diff, only a link to each law's page, so it
- * gets noindex and stays out of the sitemap (Google's crawl budget guide: keep the URLs Google crawls to the pages
- * worth indexing). Its URL keeps working, and the site keeps linking to it.
+ * Whether an amendment's page is worth indexing. Two kinds of page get noindex and stay out of the sitemap (Google's
+ * crawl budget guide: keep the URLs Google crawls to the pages worth indexing); their URLs keep working, and the site
+ * keeps linking to them:
+ *
+ * - a page whose laws were all only enacted (制定) or first recorded by houritsu (収録開始): it shows no diff, only a
+ *   link to each law's page;
+ * - a page of an amendment made by a ministerial ordinance (府省令, law IDs `<era year>M…`): about 11,500 of the
+ *   site's pages, mostly small technical changes. After the November 2026 core update the site lost almost all of its
+ *   search impressions; core updates judge a site as a whole, so the index is kept to the Acts, Cabinet Orders and
+ *   rules. The changes stay on the amended laws' pages and versions pages.
  */
-export function amendmentIndexable(laws: readonly { kind: FileChangeKind }[]): boolean {
-  return laws.some((l) => l.kind === "amended" || l.kind === "repealed");
+export function amendmentIndexable(a: { readonly key: string; readonly laws: readonly { kind: FileChangeKind }[] }): boolean {
+  if (MINISTERIAL_ORDINANCE.test(a.key)) return false;
+  return a.laws.some((l) => l.kind === "amended" || l.kind === "repealed");
 }
+
+/** An amendment key or law ID of a ministerial ordinance (府省令): three digits of era and year, then M. */
+const MINISTERIAL_ORDINANCE = /^\d{3}M/;
 
 export interface AmendingLawFacts {
   url: string;

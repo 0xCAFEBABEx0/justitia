@@ -196,6 +196,10 @@ the name of this project and does not appear on the site.
 - An amendment page whose laws were all only enacted (制定) or first recorded by houritsu (収録開始) shows no diff,
   only links to the law pages, so it gets `noindex` and is left out of the sitemap (`amendmentIndexable` in
   `src/lib/seo.ts`; about a quarter of the amendment pages). Its URL keeps working and the site keeps linking to it.
+- So does every amendment page of a ministerial ordinance (府省令, amendment keys `<era year>M…`; about 11,500 pages,
+  two thirds of the indexable ones before). After the November 2026 core update the site lost almost all of its search
+  impressions, and core updates judge a site as a whole, so the sitemap and the index keep to the amendments made by
+  Acts, Cabinet Orders and rules. The pages stay, and their changes are also on the law and versions pages.
 - `public/robots.txt` keeps crawlers off the pages the browser fills in from a query string: `/versions/` (law
   pages link it once per revision, tens of thousands of URLs), search results (`/search/?q=`) and the old
   amendment address (`/amendment/?k=`). Google's crawl budget guide asks sites to block such URLs with robots.txt

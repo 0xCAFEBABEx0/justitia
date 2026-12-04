@@ -13,7 +13,7 @@ import { amendmentDescription, amendmentStaticHtml, amendmentTitle, type Amendme
 
 export function getStaticPaths() {
   if (PREVIEW) return [];
-  return pageAmendments().map((a) => ({ params: { key: a.key }, props: { indexable: amendmentIndexable(a.laws) } }));
+  return pageAmendments().map((a) => ({ params: { key: a.key }, props: { indexable: amendmentIndexable(a) } }));
 }
 
 // Googlebot reads the first 2 MB of a page; Japanese text is 3 bytes a character in UTF-8. The layout and the
@@ -21,8 +21,8 @@ export function getStaticPaths() {
 const CONTENT_BUDGET = 800_000;
 
 const { key } = Astro.params;
-// An amendment that only enacted or first recorded laws shows no diff: noindex, and left out of the sitemap
-// (astro.config.mjs).
+// An amendment that only enacted or first recorded laws (no diff), or that a ministerial ordinance made: noindex, and
+// left out of the sitemap (amendmentIndexable, astro.config.mjs).
 const { indexable } = Astro.props as { indexable: boolean };
 const a = amendment(key);
 // The revisions around the change, from the law files, for the e-Gov and comparison links. An amendment of one law
