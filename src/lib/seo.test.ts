@@ -96,12 +96,22 @@ test("amendmentLastmod leaves out unknown dates and dates before 1970", () => {
 });
 
 test("amendmentIndexable needs a law that was amended or repealed", () => {
-  assert.equal(amendmentIndexable([{ kind: "amended" }]), true);
-  assert.equal(amendmentIndexable([{ kind: "repealed" }]), true);
-  assert.equal(amendmentIndexable([{ kind: "enacted" }, { kind: "amended" }]), true);
-  assert.equal(amendmentIndexable([{ kind: "enacted" }]), false);
-  assert.equal(amendmentIndexable([{ kind: "coverage_start" }, { kind: "enacted" }]), false);
-  assert.equal(amendmentIndexable([]), false);
+  const key = "505AC0000000053_20250401";
+  assert.equal(amendmentIndexable({ key, laws: [{ kind: "amended" }] }), true);
+  assert.equal(amendmentIndexable({ key, laws: [{ kind: "repealed" }] }), true);
+  assert.equal(amendmentIndexable({ key, laws: [{ kind: "enacted" }, { kind: "amended" }] }), true);
+  assert.equal(amendmentIndexable({ key, laws: [{ kind: "enacted" }] }), false);
+  assert.equal(amendmentIndexable({ key, laws: [{ kind: "coverage_start" }, { kind: "enacted" }] }), false);
+  assert.equal(amendmentIndexable({ key, laws: [] }), false);
+});
+
+test("amendmentIndexable leaves out amendments made by a ministerial ordinance", () => {
+  const laws = [{ kind: "amended" as const }];
+  assert.equal(amendmentIndexable({ key: "505M60000400060_20231221", laws }), false);
+  assert.equal(amendmentIndexable({ key: "503M60001F48003_20210802", laws }), false);
+  assert.equal(amendmentIndexable({ key: "502CO0000000127_20210101", laws }), true);
+  assert.equal(amendmentIndexable({ key: "324RJNJ09016000_20200401", laws }), true);
+  assert.equal(amendmentIndexable({ key: "000000000000000_20260401", laws }), true);
 });
 
 test("website names the site at its home page URL", () => {

@@ -20,7 +20,8 @@ const TERM_PAGE = /^\/terms\/[^/]+\/$/;
  * Law pages get a lastmod (the day the text last changed, see lawLastmod) and their own sitemap
  * file, sitemap-laws-0.xml; the amendment pages are in sitemap-amendments-0.xml (lastmod: the day the
  * amendment came into force, or was promulgated while it is not in force yet, see amendmentLastmod),
- * except the noindex ones that only enacted or first recorded laws (amendmentIndexable); the term
+ * except the noindex ones (amendmentIndexable: those that only enacted or first recorded laws, and
+ * those made by a ministerial ordinance); the term
  * pages are in sitemap-terms-0.xml and the other pages in sitemap-pages-0.xml. sitemap-index.xml,
  * the file submitted to Search Console, lists them with the latest lastmod of each.
  * @type {Map<string, string | undefined> | null}
@@ -47,7 +48,7 @@ function amendmentFact(pathname) {
     amendmentFacts = new Map(
       pageAmendments().map((a) => [
         a.key,
-        { indexable: amendmentIndexable(a.laws), lastmod: amendmentLastmod(a.enforced, a.promulgated, today) },
+        { indexable: amendmentIndexable(a), lastmod: amendmentLastmod(a.enforced, a.promulgated, today) },
       ]),
     );
   }
