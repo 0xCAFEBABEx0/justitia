@@ -5,8 +5,10 @@ import StatsNote from "../../../components/StatsNote.astro";
 import StatsLinks from "../../../components/StatsLinks.astro";
 import StatLawList from "../../../components/StatLawList.astro";
 import TypeFilter from "../../../components/TypeFilter.astro";
+import StatsGuide from "../../../components/StatsGuide.astro";
+import StatsFaq from "../../../components/StatsFaq.astro";
 import { buildDate, dataDate, jpDate, lawUrl, typeLabel } from "../../../lib/data.ts";
-import { byAge, ERAS, median, statLaws, titleLength, type StatLaw } from "../../../lib/stats.ts";
+import { approxChars, byAge, ERAS, median, SOFA, statLaws, textStats, titleLength, type StatLaw } from "../../../lib/stats.ts";
 
 // 「日本一長い法律名」 and the like are searched for as the length of a law's title (題名), not of its
 // text (/stats/length/), so the titles have a page of their own.
@@ -25,8 +27,8 @@ const BANDS = [
   { min: 51, max: 100 },
   { min: 101, max: Infinity },
 ];
-/** Words of the title of the 日米地位協定 laws, most of the longest titles. */
-const SOFA = "合衆国軍隊の地位に関する協定";
+/** 参議院法制局's column on law titles, the source of the 解説. */
+const COLUMN = "https://houseikyoku.sangiin.go.jp/column/column019.htm";
 
 const today = buildDate();
 const all = statLaws(today);
@@ -59,6 +61,11 @@ const actMedian = median(acts.map(len));
 const top = longestActs[0];
 const topOther = longestOthers[0];
 const sofaTop = longestActs.slice(0, 30).filter((l) => l.title.includes(SOFA)).length;
+const firstEra = eras[0];
+const lastEra = eras.at(-1);
+// The よくある質問 points to /stats/length/ for the longest text.
+const text = textStats();
+const longestText = all.filter((l) => text.has(l.id)).sort((a, b) => text.get(b.id)!.chars - text.get(a.id)!.chars || byId(a, b))[0];
 
 const chars = (l: StatLaw) => ({ n: len(l).toLocaleString(), unit: "字" });
 const shortNames = shortest.map((l) => l.title).join("・");
@@ -78,6 +85,10 @@ const description = `${top ? `現行の法律で名前（題名）が最も長�
 
   <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
     <div class="min-w-0">
+      <StatsGuide title="法律の題名はなぜ長くなるのか">
+        <p>法律の題名は、内容を簡潔に表すのが原則です。ただ、法律は正確でなければならず、対象を絞って言い表すほど言葉が増えるため、題名が長くなることがあります（<a class="link" href={COLUMN}>参議院法制局「法律の題名」</a>）。{top && sofaTop > 0 && top.title.includes(SOFA) && <>最も長い{len(top)}字の題名は日米地位協定の実施に伴う特例法のもので、上位30件のうち{sofaTop}件がこの仲間です。</>}</p>
+        <p>長すぎる題名が改められた例もあります。平成10年には「原材料の供給事情及び水産加工品の貿易事情の変化に即応して行われる水産加工業の施設の改良等に必要な資金の貸付けに関する臨時措置に関する法律」が、閣議で長すぎると指摘され、「水産加工業施設改良資金融通臨時措置法」に改められました（同じコラム）。{firstEra && lastEra && firstEra !== lastEra && firstEra.median !== null && lastEra.median !== null && <>時代ごとに見ると、題名の中央値は{firstEra.name}の{fmt(firstEra.median)}字から{lastEra.name}の{fmt(lastEra.median)}字へと長くなっています。</>}</p>
+      </StatsGuide>
       <section class="mb-8">
         <h2 class="mb-3 text-xl font-bold">題名が長い法律（上位 {longestActs.length} 件）</h2>
         {sofaTop > 0 && <p class="mb-3 text-sm text-base-content/70">上位 30 件のうち {sofaTop} 件は、日米地位協定（日本国における合衆国軍隊の地位に関する協定）の実施に伴う特例法です。</p>}
@@ -111,6 +122,38 @@ const description = `${top ? `現行の法律で名前（題名）が最も長�
           <StatLawList items={untitledActs} />
         </section>
       )}
+      <StatsFaq>
+        {top && (
+          <div>
+            <h3>名前が一番長い法律は？</h3>
+            <p>「<a class="link" href={lawUrl(top.id)}>{top.title}</a>」の{len(top)}字です。</p>
+          </div>
+        )}
+        {shortest.length > 0 && (
+          <div>
+            <h3>名前が一番短い法律は？</h3>
+            <p>{shortNames}の{minLength}字です。{shortGroups[1] && <>{shortGroups[1].n}字の法律は{shortGroups[1].laws.length.toLocaleString()}件あり、{shortGroups[1].laws.slice(0, 3).map((l) => l.title).join("、")}などがあります。</>}</p>
+          </div>
+        )}
+        {topOther && (
+          <div>
+            <h3>法律以外で一番長い題名は？</h3>
+            <p>{typeLabel(topOther.dir)}の<a class="link" href={lawUrl(topOther.id)}>{topOther.num}</a>で、{len(topOther)}字あります。</p>
+          </div>
+        )}
+        {untitledActs.length > 0 && (
+          <div>
+            <h3>題名のない法律はありますか？</h3>
+            <p>あります。今も効力のある法律のうち{untitledActs.length.toLocaleString()}件には題名がなく、「明治三十二年法律第四十号」のように法令番号で呼ばれます。e-Gov 法令検索では、内容を表す件名が（）で添えられています。</p>
+          </div>
+        )}
+        {longestText && (
+          <div>
+            <h3>条文が一番長い法律は？</h3>
+            <p>条文の文字数では{longestText.title}（{approxChars(text.get(longestText.id)!.chars)}）です（<a class="link" href="/stats/length/">長い法律・短い法律</a>）。</p>
+          </div>
+        )}
+      </StatsFaq>
     </div>
 
     <aside class="flex flex-col gap-4 text-sm">

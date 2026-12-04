@@ -1,0 +1,16 @@
+---
+// The 解説 of a /stats/ page, above the list: background that explains the ranking, written by hand from
+// sources linked in the text, with the figures computed at build time. Keep each Japanese sentence on
+// one source line (compressHTML).
+interface Props {
+  /** The subject, shown after 「解説：」. */
+  title: string;
+}
+const { title } = Astro.props;
+---
+<section class="card card-border mb-8 bg-base-100">
+  <div class="card-body gap-3 p-5 leading-7">
+    <h2 class="card-title text-lg">解説：{title}</h2>
+    <slot />
+  </div>
+</section>

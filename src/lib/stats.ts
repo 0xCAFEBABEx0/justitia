@@ -97,6 +97,25 @@ export function titleLength(title: string): number {
   return Array.from(title).length;
 }
 
+/** 3,182,901 → 約318万字; under 10,000 characters the exact count (8,123字). */
+export function approxChars(n: number): string {
+  return n >= 10_000 ? `約${Math.round(n / 10_000).toLocaleString()}万字` : `${n.toLocaleString()}字`;
+}
+
+/** Words in the titles of the laws that carry out the 日米地位協定, most of the longest titles. */
+export const SOFA = "合衆国軍隊の地位に関する協定";
+const SOFA_CARRY_OUT = "の実施に伴う";
+
+/**
+ * A short name for a law that carries out the 日米地位協定 (「日米地位協定の実施に伴う道路運送法等の特例に関する
+ * 法律」), whose full title is over 100 characters; null for other titles.
+ */
+export function sofaShortTitle(title: string): string | null {
+  const i = title.lastIndexOf(SOFA_CARRY_OUT);
+  if (!title.includes(SOFA) || i < 0) return null;
+  return `日米地位協定${SOFA_CARRY_OUT}${title.slice(i + SOFA_CARRY_OUT.length)}`;
+}
+
 /** A long title cut into its start, middle and end, so a list can hide the middle and keep the end. */
 export interface ElidedTitle {
   head: string;
@@ -230,6 +249,11 @@ export function yearBefore(iso: string): string {
  */
 export function amendmentsInForce(detail: Pick<LawDetail, "id" | "revisions">): LawRevision[] {
   return detail.revisions.filter((r) => r.branch === "main" && r.kind !== "enacted" && !isStaged(r.kind, detail.id, r.amendmentLawId));
+}
+
+/** How many of a law's amendments in force (see amendmentsInForce) were made by laws with the given title. */
+export function amendmentsTitled(detail: Pick<LawDetail, "id" | "revisions">, title: string): number {
+  return amendmentsInForce(detail).filter((r) => r.amendmentTitle === title).length;
 }
 
 export function statLaw(detail: LawDetail, today: string): StatLaw {
