@@ -5,14 +5,22 @@ import StatsNote from "../../../components/StatsNote.astro";
 import StatsLinks from "../../../components/StatsLinks.astro";
 import StatLawList from "../../../components/StatLawList.astro";
 import TypeFilter from "../../../components/TypeFilter.astro";
+import StatsGuide from "../../../components/StatsGuide.astro";
+import StatsFaq from "../../../components/StatsFaq.astro";
 import { buildDate, lawUrl } from "../../../lib/data.ts";
-import { statLaws, textStats, titleLength, type StatLaw, type TextStats } from "../../../lib/stats.ts";
+import { approxChars as approx, sofaShortTitle, statLaws, textStats, titleLength, type StatLaw, type TextStats } from "../../../lib/stats.ts";
 
 /** Laws in each list. */
 const LIMIT_LONG = 100;
 const LIMIT_SHORT = 30;
-const LIMIT_NAME = 5;
 const LIMIT_SIDE = 10;
+/** 租税特別措置法, explained in the 解説. */
+const TAX_MEASURES = "332AC0000000026";
+/** 外国の領事官に交付する認可状の認証に関する法律, the shortest Act, whose one sentence the 解説 quotes. */
+const CONSULAR = "327AC0000000182";
+/** Laws asked about in the よくある質問. */
+const CIVIL_CODE = "129AC0000000089";
+const COMPANIES_ACT = "417AC0000000086";
 
 const today = buildDate();
 const text = textStats();
@@ -24,19 +32,21 @@ const longest = [...all].sort((a, b) => t(b).chars - t(a).chars || byId(a, b)).s
 const shortest = all.filter(isAct).sort((a, b) => t(a).chars - t(b).chars || byId(a, b)).slice(0, LIMIT_SHORT);
 const deleted = all.filter((l) => isAct(l) && t(l).deleted > 0).sort((a, b) => t(b).deleted - t(a).deleted || byId(a, b)).slice(0, LIMIT_SIDE);
 const branched = all.filter((l) => isAct(l) && t(l).branched > 0).sort((a, b) => t(b).branched - t(a).branched || byId(a, b)).slice(0, LIMIT_SIDE);
-// 「一番長い法律」 is often searched for as the longest title (題名): the top titles are shown here, and
-// /stats/titles/ ranks them all.
+// 「一番長い法律」 is also searched for as the longest title (題名): /stats/titles/ ranks the titles, and the
+// よくある質問 here names the longest one.
 const nameLength = (l: StatLaw) => titleLength(l.title);
-const longestNames = all.filter((l) => isAct(l) && !l.untitled).sort((a, b) => nameLength(b) - nameLength(a) || byId(a, b)).slice(0, LIMIT_NAME);
+const longestName = all.filter((l) => isAct(l) && !l.untitled).sort((a, b) => nameLength(b) - nameLength(a) || byId(a, b))[0];
 const longestAct = longest.find(isAct);
 const top = longest[0];
+const byIdOf = (id: string) => all.find((l) => l.id === id);
+const taxMeasures = byIdOf(TAX_MEASURES);
+const civil = byIdOf(CIVIL_CODE);
+const companies = byIdOf(COMPANIES_ACT);
 
 const chars = (l: StatLaw) => ({ n: t(l).chars.toLocaleString(), unit: "字" });
 const articles = (l: StatLaw) => (t(l).articles > 0 ? `本則 ${t(l).articles.toLocaleString()}条` : null);
-/** 3,182,901 → 約318万字 */
-const approx = (n: number) => (n >= 10_000 ? `約${Math.round(n / 10_000).toLocaleString()}万字` : `${n.toLocaleString()}字`);
-const title = "日本一長い法律・短い法律は？文字数と題名の長さランキング";
-const description = `現行の法令で最も長いのは${top ? `${top.title}（${approx(t(top).chars)}）` : ""}、法律で最も短いのは${shortest[0] ? `${shortest[0].title}（${t(shortest[0]).chars}字）` : ""}。${longestNames[0] ? `題名が最も長い法律は${longestNames[0].title}（${nameLength(longestNames[0])}字）。` : ""}法令の文字数と題名の長さのランキングと、削除された条や枝番の条が多い法律です。`;
+const title = "日本一長い法律・短い法律は？条文の文字数ランキング";
+const description = `現行の法令で最も長いのは${top ? `${top.title}（${approx(t(top).chars)}）` : ""}、法律で最も短いのは${shortest[0] ? `${shortest[0].title}（${t(shortest[0]).chars}字）` : ""}。条文の文字数のランキングと、削除された条や枝番の条が多い法律です。`;
 ---
 <Base title={title} description={description} nav="stats">
   <PageHeader title={title} crumbs={[{ href: "/stats/", label: "法令の統計" }]}>
@@ -46,6 +56,12 @@ const description = `現行の法令で最も長いのは${top ? `${top.title}�
 
   <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
     <div class="min-w-0">
+      {taxMeasures && (
+        <StatsGuide title="租税特別措置法はなぜ長いのか">
+          <p>租税特別措置法は、所得税・法人税・相続税・消費税などの国税について、「当分の間」の特例（軽減、免除、還付など）を定める法律です（<a class="link" href={lawUrl(TAX_MEASURES)}>第1条</a>）。毎年の税制改正で特例が加わり、後から間に加えた枝番の条（第◯条の二など）が本則{t(taxMeasures).articles.toLocaleString()}条のうち{t(taxMeasures).branched.toLocaleString()}条あります。{top === taxMeasures && <>上位には同じ法律の施行令・施行規則や地方税法も並びます。</>}</p>
+          {shortest[0]?.id === CONSULAR && <p>最も短い<a class="link" href={lawUrl(shortest[0].id)}>{shortest[0].title}</a>は、本則が「外国の領事官に交付する認可状は、天皇が、認証する。」の一文だけです。</p>}
+        </StatsGuide>
+      )}
       <section class="mb-8" data-type-filter-root>
         <h2 class="mb-3 text-xl font-bold">長い法令（上位 {longest.length} 件）</h2>
         <TypeFilter dirs={longest.map((l) => l.dir)} />
@@ -55,11 +71,30 @@ const description = `現行の法令で最も長いのは${top ? `${top.title}�
         <h2 class="mb-3 text-xl font-bold">短い法律（上位 {shortest.length} 件）</h2>
         <StatLawList items={shortest} fig={chars} ranked markUnamended />
       </section>
-      <section class="mt-8">
-        <h2 class="mb-3 text-xl font-bold">題名が長い法律（上位 {longestNames.length} 件）</h2>
-        <StatLawList items={longestNames} fig={(l) => ({ n: nameLength(l).toLocaleString(), unit: "字" })} ranked />
-        <p class="mt-3"><a class="link link-primary" href="/stats/titles/">日本一長い法律名・短い法律名のランキングを見る →</a></p>
-      </section>
+      <StatsFaq>
+        {top && (
+          <div>
+            <h3>日本で一番長い法律は？</h3>
+            <p>条文の文字数では{top.title}（{approx(t(top).chars)}）です。{longestName && <>法律名の長さなら、{sofaShortTitle(longestName.title) ?? longestName.title}の{nameLength(longestName)}字が最長です（<a class="link" href="/stats/titles/">法律名の長さランキング</a>）。</>}</p>
+          </div>
+        )}
+        {shortest[0] && (
+          <div>
+            <h3>日本で一番短い法律は？</h3>
+            <p>{shortest[0].title}の{t(shortest[0]).chars.toLocaleString()}字です。{shortest[1] && <>次は{shortest[1].title}（{t(shortest[1]).chars.toLocaleString()}字）です。</>}</p>
+          </div>
+        )}
+        {civil && companies && (
+          <div>
+            <h3>民法や会社法は何文字ありますか？</h3>
+            <p>民法は{approx(t(civil).chars)}（本則{t(civil).articles.toLocaleString()}条）、会社法は{approx(t(companies).chars)}（本則{t(companies).articles.toLocaleString()}条）です。</p>
+          </div>
+        )}
+        <div>
+          <h3>「削除」の条や「第◯条の二」はなぜあるのですか？</h3>
+          <p>条を取り除いたり加えたりしても後ろの条の番号がずれないように、条文を「削除」だけにして番号を残したり、条と条の間に枝番の条を加えたりします。</p>
+        </div>
+      </StatsFaq>
     </div>
 
     <aside class="flex flex-col gap-4 text-sm">
@@ -87,7 +122,6 @@ const description = `現行の法令で最も長いのは${top ? `${top.title}�
         <div class="card-body gap-2 p-5">
           <h2 class="card-title text-base">数え方</h2>
           <p class="text-base-content/70">文字数は、題名を除く条文（見出し、附則、別表を含む）の文字数で、空白と改行は数えません。</p>
-          <p class="text-base-content/70">題名の長さは、題名（法令番号を除く）の文字数で、括弧の中も数えます。題名のない法律は含めていません。</p>
           <p class="text-base-content/70">条の数は本則の条を数えたもので、「第二条から第四条まで　削除」のようにまとめられた条は、それぞれ1条と数えます。</p>
         </div>
       </section>

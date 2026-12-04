@@ -5,11 +5,17 @@ import StatsNote from "../../../components/StatsNote.astro";
 import StatsLinks from "../../../components/StatsLinks.astro";
 import StatLawList from "../../../components/StatLawList.astro";
 import TypeFilter from "../../../components/TypeFilter.astro";
-import { buildDate } from "../../../lib/data.ts";
+import StatsGuide from "../../../components/StatsGuide.astro";
+import StatsFaq from "../../../components/StatsFaq.astro";
+import { buildDate, lawUrl } from "../../../lib/data.ts";
 import { byAge, ERAS, statLaws, yearsSince } from "../../../lib/stats.ts";
 
 /** How many of the oldest laws are listed. */
 const LIMIT = 300;
+/** 改暦ノ布告 (明治五年太政官布告第三百三十七号), the oldest law in force, explained in the 解説. */
+const KAIREKI = "105DF0000000337";
+/** 閏年ニ関スル件 (明治三十一年勅令第九十号), which sets the finer rules of leap years. */
+const LEAP_YEAR = "131IO0000000090";
 
 const today = buildDate();
 const all = statLaws(today);
@@ -19,6 +25,9 @@ const isAct = (l: (typeof all)[number]) => l.dir === "act" || l.dir === "constit
 const oldest = items[0];
 const oldestActs = sorted.filter(isAct).slice(0, 3);
 const eras = ERAS.map((e) => ({ ...e, n: all.filter((l) => l.year?.era === e.name).length, acts: all.filter((l) => l.year?.era === e.name && isAct(l)).length }));
+const kaireki = all.find((l) => l.id === KAIREKI);
+const kairekiAge = kaireki ? yearsSince(kaireki.year, today) : null;
+const meiji = eras.find((e) => e.name === "明治");
 const age = (l: (typeof all)[number]) => {
   const n = yearsSince(l.year, today);
   return n === null ? null : { n: n.toLocaleString(), unit: "年" };
@@ -33,10 +42,41 @@ const description = `現行の法令で最も古いのは${oldest ? `${oldest.ti
   <StatsNote />
 
   <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-    <section class="min-w-0" data-type-filter-root>
-      <TypeFilter dirs={items.map((l) => l.dir)} />
-      <StatLawList items={items} fig={age} ranked markUnamended />
-    </section>
+    <div class="min-w-0">
+      {kaireki && (
+        <StatsGuide title="改暦ノ布告とは">
+          <p>改暦ノ布告（明治五年太政官布告第三百三十七号）は、それまでの旧暦（太陰太陽暦）をやめ、太陽暦を使うことを定めた布告です。明治5年12月3日を明治6年1月1日とし、1年を365日・12か月に分けて4年ごとに閏日を置くこと、1日を24時間に分けて午前・午後で呼ぶことを定めています。{kairekiAge !== null && <>廃止されていないため、公布から{kairekiAge}年たった今も効力があります。</>}うるう年の細かい決まりは、明治31年の<a class="link" href={lawUrl(LEAP_YEAR)}>閏年ニ関スル件</a>が定めています。</p>
+          {oldestActs.length > 0 && <p>法律に限ると、最も古いのは<a class="link" href={lawUrl(oldestActs[0].id)}>{oldestActs[0].title}</a>（{oldestActs[0].year?.year}年）で、{oldestActs.slice(1).map((l, i) => <>{i > 0 && "、"}{l.title}（{l.year?.year}年）</>)}が続きます。</p>}
+          <p class="text-sm text-base-content/70">出典：<a class="link" href={lawUrl(KAIREKI)}>改暦ノ布告の条文</a>（e-Gov 法令データ）</p>
+        </StatsGuide>
+      )}
+      <section data-type-filter-root>
+        <TypeFilter dirs={items.map((l) => l.dir)} />
+        <StatLawList items={items} fig={age} ranked markUnamended />
+      </section>
+      <StatsFaq>
+        {oldest && (
+          <div>
+            <h3>日本で一番古い法律は？</h3>
+            <p>今も効力のある法令で最も古いのは<a class="link" href={lawUrl(oldest.id)}>{oldest.title}</a>（{oldest.year?.year}年）です。{oldestActs[0] && oldestActs[0] !== oldest && <>法律に限ると{oldestActs[0].title}（{oldestActs[0].year?.year}年）です。</>}</p>
+          </div>
+        )}
+        {meiji && meiji.n > 0 && (
+          <div>
+            <h3>明治時代の法律は今も使われていますか？</h3>
+            <p>はい。明治の法令は今も{meiji.n.toLocaleString()}件（うち法律{meiji.acts.toLocaleString()}件）が効力を持っています。民法（明治29年）や刑法（明治40年）も明治にできた法律です。</p>
+          </div>
+        )}
+        <div>
+          <h3>一度も改正されていない古い法律はありますか？</h3>
+          <p>あります。一覧で「改正なし」と付いている法令です。制定以来一度も改正されていない法令は、<a class="link" href="/stats/unamended/">一度も改正されていない法律の一覧</a>にまとめています。</p>
+        </div>
+        <div>
+          <h3>古い順はどう決めていますか？</h3>
+          <p>法令番号の年（公布の年）の順です。</p>
+        </div>
+      </StatsFaq>
+    </div>
 
     <aside class="flex flex-col gap-4 text-sm">
       <section class="card card-border bg-base-100">

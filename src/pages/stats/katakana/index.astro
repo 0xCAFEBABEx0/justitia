@@ -6,11 +6,15 @@ import StatsLinks from "../../../components/StatsLinks.astro";
 import StatLawList from "../../../components/StatLawList.astro";
 import TypeFilter from "../../../components/TypeFilter.astro";
 import EraTypeTable from "../../../components/EraTypeTable.astro";
-import { buildDate, jpDate } from "../../../lib/data.ts";
+import StatsGuide from "../../../components/StatsGuide.astro";
+import StatsFaq from "../../../components/StatsFaq.astro";
+import { buildDate, jpDate, lawUrl } from "../../../lib/data.ts";
 import { byAge, ERAS, statLaws, textStats, type StatLaw } from "../../../lib/stats.ts";
 
 /** Well-known katakana laws named in the lead when they are in the list. */
 const KNOWN = ["手形法", "小切手法", "供託法", "公証人法", "船舶法"];
+/** 参議院法制局's column on rewriting laws in modern Japanese, the source of the 解説. */
+const COLUMN = "https://houseikyoku.sangiin.go.jp/column/column003.htm";
 
 const today = buildDate();
 const text = textStats();
@@ -33,21 +37,47 @@ const description = `条文がカタカナの文語体で書かれた現行の�
   <StatsNote />
 
   <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-    <section class="min-w-0" data-type-filter-root>
-      <TypeFilter dirs={items.map((l) => l.dir)} />
-      {eras.map((e) => (
-        <section class="mb-6" data-type-group>
-          <h2 class="mb-3 text-xl font-bold">{e.name}の法令（{e.items.length.toLocaleString()} 件）</h2>
-          <StatLawList items={e.items} note={last} markUnamended />
-        </section>
-      ))}
-      {unknownYear.length > 0 && (
-        <section class="mb-6" data-type-group>
-          <h2 class="mb-3 text-xl font-bold">制定年が分からない法令</h2>
-          <StatLawList items={unknownYear} note={last} markUnamended />
-        </section>
-      )}
-    </section>
+    <div class="min-w-0">
+      <StatsGuide title="なぜカタカナで書かれているのか">
+        <p>戦前の法令は、漢字とカタカナの文語体で書かれ、句読点も見出しもありませんでした。昭和21年4月17日に公表された憲法改正草案がひらがなの口語体を採り、それ以降に新しく作られる法令はひらがな・口語体が原則になりました。</p>
+        <p>古い法令を一部だけ改正するときは、元のカタカナ・文語体のまま改正します。そのため、全部を書き直す機会のなかった{items.length.toLocaleString()}件が今もカタカナのままです。よく知られた法律では、刑法が平成7年、民事訴訟法が平成8年、民法（第1編から第3編）が平成16年、商法が平成31年に、ひらがな・口語体に改められました（<a class="link" href={COLUMN}>参議院法制局「法律の現代語化・平易化」</a>）。</p>
+      </StatsGuide>
+      <section data-type-filter-root>
+        <TypeFilter dirs={items.map((l) => l.dir)} />
+        {eras.map((e) => (
+          <section class="mb-6" data-type-group>
+            <h2 class="mb-3 text-xl font-bold">{e.name}の法令（{e.items.length.toLocaleString()} 件）</h2>
+            <StatLawList items={e.items} note={last} markUnamended />
+          </section>
+        ))}
+        {unknownYear.length > 0 && (
+          <section class="mb-6" data-type-group>
+            <h2 class="mb-3 text-xl font-bold">制定年が分からない法令</h2>
+            <StatLawList items={unknownYear} note={last} markUnamended />
+          </section>
+        )}
+      </section>
+      <StatsFaq>
+        <div>
+          <h3>カタカナで書かれた法律は今もありますか？</h3>
+          <p>はい。今も効力のある法令のうち{items.length.toLocaleString()}件（うち法律{acts.length.toLocaleString()}件）がカタカナの文語体です。{known.length > 0 && <>{known.join("、")}もカタカナのままです。</>}</p>
+        </div>
+        {newest?.year && (
+          <div>
+            <h3>カタカナで書かれた一番新しい法律は？</h3>
+            <p><a class="link" href={lawUrl(newest.id)}>{newest.title}</a>（{newest.year.year}年）です。</p>
+          </div>
+        )}
+        <div>
+          <h3>民法や刑法はカタカナですか？</h3>
+          <p>今はひらがなです。刑法は平成7年、民法は平成16年にひらがなの口語体に改められたため、この一覧には入っていません。</p>
+        </div>
+        <div>
+          <h3>ひらがなで書かれた最初の法律は？</h3>
+          <p>昭和21年7月23日に公布された郵便法の一部を改正する法律（昭和21年法律第3号）とされています（<a class="link" href={COLUMN}>参議院法制局の同じコラム</a>）。</p>
+        </div>
+      </StatsFaq>
+    </div>
 
     <aside class="flex flex-col gap-4 text-sm">
       <EraTypeTable items={items} />

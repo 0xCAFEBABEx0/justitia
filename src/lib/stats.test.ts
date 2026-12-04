@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { splitBlocks } from "../../scripts/extract/blocks.ts";
-import { articleSpan, branchedSpan, byAge, elideTitle, isUnamended, isUntitled, kanjiNumber, lastAmended, lawDiffs, lawNumbers, lawYear, lawYearLabel, listTitle, measureBlocks, median, statLaw, titleLength, wideAmendments, yearBefore, yearsSince, type StatLaw } from "./stats.ts";
+import { amendmentsTitled, approxChars, articleSpan, branchedSpan, byAge, elideTitle, isUnamended, isUntitled, kanjiNumber, lastAmended, lawDiffs, lawNumbers, lawYear, lawYearLabel, listTitle, measureBlocks, median, sofaShortTitle, statLaw, titleLength, wideAmendments, yearBefore, yearsSince, type StatLaw } from "./stats.ts";
 import type { AmendmentSummary, LawDetail, LawRevision } from "../../scripts/extract/types.ts";
 
 test("lawYear reads the era and year from a law ID", () => {
@@ -115,6 +115,36 @@ test("statLaw counts a first revision that is an amendment by another law (収�
     revisions: [revision("2017-05-30", "coverage_start", "427AC0000000065"), revision("2022-04-01", "amended", "502AC0000000044")],
   } as unknown as LawDetail;
   assert.equal(statLaw(detail, "2026-11-09").amendments, 2);
+});
+
+test("amendmentsTitled counts the amendments in force made by laws with a title", () => {
+  const titled = (r: LawRevision, amendmentTitle: string) => ({ ...r, amendmentTitle });
+  const detail = {
+    id: "325AC0000000226",
+    revisions: [
+      titled(revision("2017-04-01", "coverage_start", "428AC0000000013"), "地方税法等の一部を改正する法律"),
+      titled(revision("2018-04-01", "amended", "430AC0000000003"), "地方税法等の一部を改正する法律"),
+      titled(revision("2018-10-01", "amended", "430AC0000000003"), "地方税法等の一部を改正する法律"),
+      titled(revision("2019-04-01", "amended", "431AC0000000002"), "地方税法及び航空機燃料譲与税法の一部を改正する法律"),
+      titled(revision("2027-04-01", "amended", "508AC0000000005", "upcoming"), "地方税法等の一部を改正する法律"),
+    ],
+  } as unknown as LawDetail;
+  assert.equal(amendmentsTitled(detail, "地方税法等の一部を改正する法律"), 3);
+  assert.equal(amendmentsTitled(detail, "地方税法の一部を改正する法律"), 0);
+});
+
+test("approxChars rounds to 万字 from 10,000 characters", () => {
+  assert.equal(approxChars(3_182_901), "約318万字");
+  assert.equal(approxChars(10_000), "約1万字");
+  assert.equal(approxChars(9_999), "9,999字");
+  assert.equal(approxChars(44), "44字");
+});
+
+test("sofaShortTitle shortens the titles of the laws carrying out the 日米地位協定", () => {
+  const title = "日本国とアメリカ合衆国との間の相互協力及び安全保障条約第六条に基づく施設及び区域並びに日本国における合衆国軍隊の地位に関する協定及び日本国における国際連合の軍隊の地位に関する協定の実施に伴う道路運送法等の特例に関する法律";
+  assert.equal(sofaShortTitle(title), "日米地位協定の実施に伴う道路運送法等の特例に関する法律");
+  assert.equal(sofaShortTitle("民法"), null);
+  assert.equal(sofaShortTitle("日本国における合衆国軍隊の地位に関する協定の締結について"), null);
 });
 
 test("byAge sorts by year, then by ID, unknown years last", () => {

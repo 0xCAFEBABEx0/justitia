@@ -5,12 +5,20 @@ import StatsNote from "../../../components/StatsNote.astro";
 import StatsLinks from "../../../components/StatsLinks.astro";
 import StatLawList from "../../../components/StatLawList.astro";
 import TypeFilter from "../../../components/TypeFilter.astro";
-import { buildDate } from "../../../lib/data.ts";
-import { statLaws } from "../../../lib/stats.ts";
+import StatsGuide from "../../../components/StatsGuide.astro";
+import StatsFaq from "../../../components/StatsFaq.astro";
+import { buildDate, jpDate, law, lawUrl } from "../../../lib/data.ts";
+import { amendmentsTitled, statLaws } from "../../../lib/stats.ts";
 
 /** Laws listed in each ranking. */
 const LIMIT = 100;
 const LIMIT_LAST_YEAR = 30;
+/** 地方税法, explained in the 解説, and the yearly law that amends it. */
+const LOCAL_TAX = "325AC0000000226";
+const LOCAL_TAX_YEARLY = "地方税法等の一部を改正する法律";
+/** Laws asked about in the よくある質問. */
+const CIVIL_CODE = "129AC0000000089";
+const PENAL_CODE = "140AC0000000045";
 
 const today = buildDate();
 const all = statLaws(today);
@@ -22,6 +30,12 @@ const acts = items.filter((l) => l.dir === "act");
 const top = items[0];
 const title = "改正回数が多い法律ランキング";
 const description = `改正回数が最も多い法令は${top ? `${top.title}（${top.amendments}回）` : ""}。${acts.slice(0, 3).map((l) => `${l.title} ${l.amendments}回`).join("、")}など、改正の多い法令の上位 ${items.length} 件と、直近1年に改正の多かった法令です。`;
+const byId = (id: string) => all.find((l) => l.id === id);
+const localTax = byId(LOCAL_TAX);
+const localTaxYearly = localTax ? amendmentsTitled(law(LOCAL_TAX), LOCAL_TAX_YEARLY) : 0;
+const civil = byId(CIVIL_CODE);
+const penal = byId(PENAL_CODE);
+const lastYearTop = lastYear.filter((l) => l.amendmentsLastYear === lastYear[0]?.amendmentsLastYear);
 const times = (key: "amendments" | "amendmentsLastYear") => (l: (typeof all)[number]) => ({ n: l[key].toLocaleString(), unit: "回" });
 ---
 <Base title={title} description={description} nav="stats">
@@ -31,11 +45,43 @@ const times = (key: "amendments" | "amendmentsLastYear") => (l: (typeof all)[num
   <StatsNote />
 
   <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-    <section class="min-w-0" data-type-filter-root>
-      <h2 class="mb-3 text-xl font-bold">改正回数の多い法令（上位 {items.length} 件）</h2>
-      <TypeFilter dirs={items.map((l) => l.dir)} />
-      <StatLawList items={items} fig={times("amendments")} ranked />
-    </section>
+    <div class="min-w-0">
+      {localTax && (
+        <StatsGuide title="なぜ地方税法や地方自治法は改正が多いのか">
+          <p>地方税法は、住民税や固定資産税など地方税の仕組みを定めた法律です。毎年の税制改正で「{LOCAL_TAX_YEARLY}」が成立し、その施行日が何段階にも分かれます。このページは施行ごとに1回と数えるため、回数が多くなります。記録されている{localTax.amendments.toLocaleString()}回のうち{localTaxYearly.toLocaleString()}回がこの法律によるものです。</p>
+          <p>地方自治法は、ほかの法律に基づいて自治体が行う「法定受託事務」を別表に並べています。そのため、法律ができたり改正されたりするたびに、地方自治法の別表も改正されます。住民基本台帳法も、住基ネットで本人確認情報を使える事務を別表に並べているため、同じ理由で改正が多くなります（<a class="link" href="https://houseikyoku.sangiin.go.jp/column/column085.htm">参議院法制局「附則による法改正の有名どころ－地方自治法の改正の多さ」</a>）。</p>
+        </StatsGuide>
+      )}
+      <section data-type-filter-root>
+        <h2 class="mb-3 text-xl font-bold">改正回数の多い法令（上位 {items.length} 件）</h2>
+        <TypeFilter dirs={items.map((l) => l.dir)} />
+        <StatLawList items={items} fig={times("amendments")} ranked />
+      </section>
+      <StatsFaq>
+        {acts[0] && (
+          <div>
+            <h3>一番改正されている法律は？</h3>
+            <p><a class="link" href={lawUrl(acts[0].id)}>{acts[0].title}</a>で{acts[0].amendments.toLocaleString()}回です。{acts[1] && <>2位は{acts[1].title}（{acts[1].amendments.toLocaleString()}回）</>}{acts[2] && <>、3位は{acts[2].title}（{acts[2].amendments.toLocaleString()}回）</>}{acts[1] && "です。"}</p>
+          </div>
+        )}
+        {lastYearTop.length > 0 && (
+          <div>
+            <h3>最近1年で改正が多かった法律は？</h3>
+            <p>{jpDate(today)}までの1年間では、{lastYearTop.map((l, i) => <>{i > 0 && "と"}{l.title}</>)}の{lastYearTop[0].amendmentsLastYear.toLocaleString()}回が最多です。</p>
+          </div>
+        )}
+        {civil && penal && (
+          <div>
+            <h3>民法や刑法はどのくらい改正されていますか？</h3>
+            <p>民法は{civil.amendments.toLocaleString()}回、刑法は{penal.amendments.toLocaleString()}回です（この一覧と同じ数え方）。</p>
+          </div>
+        )}
+        <div>
+          <h3>いつからの改正を数えていますか？</h3>
+          <p>houritsu に記録された施行済みの改正で、主に2000年代以降の改正です。それより前の改正は含まれません。</p>
+        </div>
+      </StatsFaq>
+    </div>
 
     <aside class="flex flex-col gap-4 text-sm">
       {lastYear.length > 0 && (
