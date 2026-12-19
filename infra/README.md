@@ -71,9 +71,9 @@ rule) or override added in the dashboard is removed by the next apply. If the ru
 request, the block shows in Security → Analytics → Events with the rule's ID; add the exception here, before the
 `execute` rule (exceptions only skip the rules after them).
 
-If the zone already has the entrypoint ruleset for this phase (from the default deployment), `envs/prod/imports.tf`
-imports it (an import block that looks the ruleset up by phase); a follow-up pull request removes that file after the
-apply.
+When this was added (2026-12-19), the zone had no entrypoint ruleset for this phase, although Cloudflare documents the
+Free Managed Ruleset as deployed by default on Free zones: `terraform plan`, with a temporary import block that looked
+the ruleset up by phase, found none and planned to create it.
 
 AI crawlers and agents are handled by the zone's *AI Crawler and Agent access policies* (Security → Settings → Bot
 traffic), set on `cloudflare_bot_management`: **Training** (crawlers that take the content to train or fine-tune a
