@@ -1,71 +1,48 @@
 # AGENTS.md — justitia
 
-Instructions for AI coding agents working in this repository.
-
-## What this project is
-
-justitia builds **Anisotropics** (`https://anisotro.pics`), a website for browsing Japanese laws and their amendment
-history. Its input is [houritsu](https://github.com/Kohei-Wada/houritsu), a repository that keeps every Japanese law in
-Git (one commit = one amending law coming into force). Like bundestag/gesetze it lists laws and shows their text; it
-also shows *when* and *how* each law changed (amendment timelines and article-level diffs). It runs entirely on
-Cloudflare's free tier:
-
-- **Extraction** (`scripts/extract/`) — reads houritsu's git history and writes JSON (`data/`)
-- **Astro + TypeScript + Tailwind CSS v4 + daisyUI 5** — statically generated pages (`src/`)
-- **Cloudflare Workers static assets** — serves `dist/` at `anisotro.pics`; there is no Worker script
-- **R2** (`justitia-data-prod`, custom domain `data.anisotro.pics`) — per-law / per-amendment JSON and the search index,
-  fetched by the browser
-- **Pagefind** — full-text search, built in shards (`scripts/search-index.ts`)
-- **GitHub Actions** (`.github/workflows/publish.yml`) — daily incremental rebuild and deploy
-- **Terraform** (`infra/terraform/`) — Cloudflare resource existence and zone rules
-
-The authoritative docs are [README.md](README.md) (data format, design decisions, pages, publishing) and
+Instructions for AI coding agents in this repository. `CLAUDE.md` imports this file. It only holds what the code does
+not show you; the design is in [README.md](README.md) (data format, pages, publishing, architecture) and
 [infra/README.md](infra/README.md) (who manages what, running Terraform). When the docs and the existing code disagree,
 follow how the code is written, and list every discrepancy you found in your final reply.
 
-## Layout
+## What this project is
 
+justitia builds **Anisotropics** (`https://anisotro.pics`), a site for browsing Japanese laws and their amendment
+history, built from [houritsu](https://github.com/Kohei-Wada/houritsu) (one commit = one amending law coming into force).
+The extractor (`scripts/extract/`) turns houritsu's git history into JSON on R2 (`data.anisotro.pics`), Astro builds
+static pages served as Workers static assets with no Worker script, Pagefind provides search, and the Publish workflow
+rebuilds daily. Everything runs on Cloudflare's free tier.
+
+## Commands (repository root, npm, Node.js >= 22.23.4)
+
+Node 22.18 runs TypeScript directly; the data compression step refuses releases without the Brotli CVE-2026-111497 fix.
+
+```bash
+npm install
+npm test                 # node:test over scripts/**/*.test.ts and src/**/*.test.ts (the only check CI runs)
+npm run typecheck        # tsc -p . (run it too; CI does not)
+npm run fetch-houritsu   # clone/fetch houritsu into ./houritsu
+npm run extract          # houritsu -> ./data; `-- --only <law ID>,...` for a partial run
+npm run build            # ./data + ./houritsu -> dist/; JUSTITIA_ONLY_LAWS=<ID>,... limits law pages
+npm run preview          # serve dist/ + data/ at http://localhost:4321/
+node scripts/changelog.ts  # check CHANGELOG.md (npm test runs it too)
 ```
-scripts/extract/   houritsu git history → data/ (meta.json, laws.json, laws/, amendments/, timeline/, history/)
-scripts/           search index, data compression + R2 upload, local preview, changelog check
-src/pages/         Astro pages (one file per URL pattern; see README "Pages")
-src/components/    shared list / header / badge components
-src/layouts/       Base.astro: <head>, header, drawer, footer (license + disclaimer)
-src/lib/           build-time helpers (data loading, law text rendering, badges, disclaimer, site name)
-src/scripts/       browser scripts for the client-rendered pages (amendment, versions, graph, search, theme)
-src/styles/        global.css: daisyUI themes and the styles daisyUI does not cover (law text, diffs, graph)
-public/            static files copied to dist/ (_headers, favicons, og-image.png, robots.txt)
-infra/terraform/   envs/prod + modules/cloudflare_site (HCP Terraform state, local execution)
-.github/           publish and release workflows, Dependabot, importable ruleset for main
-```
 
-Generated and ignored: `houritsu/` (clone), `data/` (extractor output), `dist/` (site build), `.astro/`.
+`npm run upload-data`, `npm run deploy` and `npm run deploy:preview` publish; they belong to the Publish and Preview
+workflows, not to an agent. `terraform init -backend=false && terraform validate` in `infra/terraform/envs/prod/` is
+safe anywhere; `plan` and `apply` need the owner's machine.
 
-## Build & run
+**Avoid full local builds.** A full extract + build + search index takes over half an hour (extract alone ~15 min and
+~1.5 GB heap) and leaves gigabytes behind. A quick check takes about 15 seconds:
 
-Node.js **22.23.4 or later** (22.18 runs TypeScript directly; the data compression step refuses releases without the
-Brotli CVE-2026-111497 fix). Package manager: **npm**.
+1. blobless clone of houritsu (`git clone --filter=blob:none ...`, sparse if only a few laws are needed);
+2. `npm run extract -- --only <law ID>,...`;
+3. `npx astro build --outDir <scratch>/dist` with `JUSTITIA_ONLY_LAWS` set;
+4. from `<scratch>`, run `JUSTITIA_DATA=<repo>/data node <repo>/scripts/preview.ts` and look at the pages with Playwright.
 
-| Command | Effect |
-|---|---|
-| `npm install` | install dependencies |
-| `npm test` | unit tests (`node:test`, `scripts/**/*.test.ts` and `src/**/*.test.ts`); CI runs this |
-| `npm run typecheck` | `tsc -p .` |
-| `npm run fetch-houritsu` | clone or fetch houritsu into `./houritsu` |
-| `npm run extract` | houritsu → `./data` (full run: ~15 min, ~1.5 GB heap) |
-| `npm run bills` | bills pending in the Diet → `./data/bills.json` (optional; the law pages show them) |
-| `npm run build` | `./data` + `./houritsu` → `dist/` |
-| `npm run search-index` | Pagefind shards from `dist/` into `data/pagefind/` (~17 min for all laws) |
-| `npm run preview` | serve `dist/` and `data/` at `http://localhost:4321/` |
-| `npm run deploy:preview` | deploy `dist/` as the Worker Preview `preview` (Preview workflow only) |
-
-`npm run upload-data` and `npm run deploy` publish to production; they belong to the Publish workflow, not to an agent. Likewise `npm run deploy:preview` belongs to the Preview workflow (push to `preview`).
-
-**Avoid full local builds.** A full extract + build + search index takes over half an hour and leaves gigabytes behind.
-For a quick check, extract only a few laws (`npm run extract -- --only <law ID>,<law ID>`), or set `JUSTITIA_ONLY_LAWS`
-for the build, and build into a scratch directory. For pages that need the full data, test against the live site
-(for example by injecting CSS or a rebuilt script into the live page with Playwright request interception). Delete
-local `houritsu/`, `data/` and `dist/` copies when you are done.
+For pages that need the full data (amendment, versions, graph, search), load the live page and swap in the changed CSS
+or bundled script with Playwright `context.route` / `page.route` (rewrite `</head>` before parsing; an init script at
+DOMContentLoaded is too late for the first layout). Delete `houritsu/`, `data/`, `dist/` and scratch builds afterwards.
 
 ## Rules
 
@@ -140,6 +117,24 @@ local `houritsu/`, `data/` and `dist/` copies when you are done.
     destinations only, never `all_preview_workers` or `preview_worker`. The allowed emails come from 1Password, never
     the repository. The Preview workflow must never deploy to production or hold R2 credentials, and the `previews`
     block in `wrangler.jsonc` must never get a binding that writes production data.
+
+## Gotchas
+
+- Cloudflare Bot Fight Mode challenges GitHub runners on non-static extensions such as `.json`; any CI request to
+  `data.anisotro.pics` must use a static extension (the check object is `_publish/check-br.txt`).
+- To check caching, use GET (`curl -s -D - -o /dev/null <url>`); HEAD reports `cf-cache-status: DYNAMIC` even for
+  cached files. Right after a deploy Cloudflare may still serve the old HTML; check the CSS hash before trusting a
+  measurement. `wrangler tail` cannot follow a Preview; use the dashboard's Observability tab.
+- Astro's `compressHTML` turns a newline between Japanese text lines into a stray space and drops one between text and
+  an element. Keep a Japanese sentence on one source line and write explicit spaces before Latin links.
+- The page background is daisyUI `base-200` and boxes are `base-100`, so daisyUI defaults that use `base-200` (card
+  border, btn, tabs-box) need overrides in `global.css`.
+- Lists without date headings have no top margin, so the section heading above needs `mb-3`. `AmendmentList` /
+  `NewLawList` with `groupByDate={false}` render one `<ul>`.
+- Law pages can be huge (租税特別措置法 ~11.7 MB of HTML, ~1,600 blocks in 民法); `.law-text .blk` uses
+  `content-visibility: auto`. Measure layout cost before adding per-block markup.
+- Lighthouse runs here with `CHROME_PATH=/opt/pw-browsers/chromium` and
+  `--chrome-flags="--headless=new --no-sandbox --proxy-server=$HTTPS_PROXY"`.
 
 ## Pull requests
 
