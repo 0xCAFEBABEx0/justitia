@@ -450,7 +450,7 @@ Cloudflare documents one exception: Bot Fight Mode does not block requests to We
 ### One-time setup
 
 The Cloudflare resources (the R2 bucket `justitia-data-prod`, the `anisotro.pics` custom domain of the Worker, the
-zone's cache and response header rules, Browser Cache TTL and Bot Fight Mode) are managed with Terraform under
+zone's cache and response header rules, Browser Cache TTL, Bot Fight Mode and the WAF Free Managed Ruleset) are managed with Terraform under
 [`infra/`](infra/README.md), which also says how they are set up. The Worker itself, with its Workers Logs and Traces
 settings, is deployed by Wrangler from `wrangler.jsonc`. Three things are still set up in the dashboard:
 
