@@ -23,6 +23,7 @@ the site and the data on them.
 | Response header rule `justitia-data-cors` (zone entrypoint for Response Header Transform Rules) | Terraform |
 | Zone setting Browser Cache TTL (4 hours) | Terraform |
 | Zone setting Always Use HTTPS (on: http:// answers 301 to https://) | Terraform |
+| WAF Managed Rules: the Cloudflare Free Managed Ruleset on every request, latest version, no overrides (zone entrypoint for Managed Rules, see below) | Terraform |
 | Bot Fight Mode (on) | Terraform |
 | AI Crawler and Agent access policies: Training disallowed (and blocked at the edge), Search and Agent (Personal Agents included) allowed (see below) | Terraform |
 | Bot Preference Sync (on), which writes those policies into `robots.txt` | Dashboard (the provider cannot set it, see below) |
@@ -57,6 +58,22 @@ It runs when the resource is created and again when the operation is replaced. T
 back, so a label removed in the dashboard does not show in a plan; after an apply, check that the operation still
 has `cf-rss-feed` under Security → Web Assets → Operations, and set it again with
 `terraform apply -replace=module.site.terraform_data.feeds_rss_label`.
+
+The zone's WAF Managed Rules (Security → Security rules → Managed rules) run the **Cloudflare Free Managed
+Ruleset**, the only WAF managed ruleset the Free plan can deploy (the Cloudflare Managed Ruleset and the OWASP Core
+Ruleset need Pro or above). Its rule in `cloudflare_ruleset.waf_managed` names no version and no overrides, so every
+request to the zone (the site, `data.anisotro.pics` and the Preview hostnames) runs the latest version with
+Cloudflare's own actions: rules that Cloudflare adds, emergency releases for new CVEs included (see the
+[WAF changelog](https://developers.cloudflare.com/waf/change-log/)), apply as soon as they are published, and nothing
+here changes. Cloudflare deploys this ruleset on Free zones by default; Terraform keeps it that way, and a plan shows
+it if it is turned off or changed in the dashboard. Like the other rulesets, it owns its phase: a WAF exception (skip
+rule) or override added in the dashboard is removed by the next apply. If the ruleset ever blocks a legitimate
+request, the block shows in Security → Analytics → Events with the rule's ID; add the exception here, before the
+`execute` rule (exceptions only skip the rules after them).
+
+When this was added (2026-12-19), the zone had no entrypoint ruleset for this phase, although Cloudflare documents the
+Free Managed Ruleset as deployed by default on Free zones: `terraform plan`, with a temporary import block that looked
+the ruleset up by phase, found none and planned to create it.
 
 AI crawlers and agents are handled by the zone's *AI Crawler and Agent access policies* (Security → Settings → Bot
 traffic), set on `cloudflare_bot_management`: **Training** (crawlers that take the content to train or fine-tune a
@@ -303,7 +320,8 @@ Cloudflare token needs, on top of what `chronos` uses, the `anisotro.pics` zone 
   Edit** permission maps to the **Editor** role, which can deploy existing Workers but cannot create or delete one
   ([Workers roles](https://developers.cloudflare.com/workers/authorization/workers/#wrangler)).
 - Zone `anisotro.pics`: **Zone: Read**, **Workers Routes: Edit**, **Cache Rules: Edit**, **Transform Rules: Edit**,
-  **Zone Settings: Edit**, **Bot Management: Edit**, **API Gateway: Edit** (Web Assets operations and their
+  **Zone Settings: Edit**, **Bot Management: Edit**, **Zone WAF: Edit** (WAF Managed Rules; "Zone WAF Write" in the
+  API documentation), **API Gateway: Edit** (Web Assets operations and their
   labels; "Domain API Gateway" in the API documentation) and **Single Redirect: Edit** (the redirect from www to
   the apex; "Dynamic URL Redirects Write" in the Rulesets API documentation).
 - Account: **Access: Apps and Policies: Edit** ("Access: Apps and Policies Write" in the API documentation), for the
@@ -330,7 +348,8 @@ or `*.auto.tfvars` here: it would override the `TF_VAR_*` values without a warni
 1. Change the configuration in a pull request, and run `terraform plan` on its branch. The plan should show only
    what the change is meant to do, with nothing to destroy or replace that is not meant to go.
 2. Each `cloudflare_ruleset` owns its whole phase: an apply removes any rule in that phase that the configuration
-   does not list. Add or change Cache Rules and Response Header Transform Rules in `modules/cloudflare_site/main.tf`
+   does not list. Add or change Cache Rules, Response Header Transform Rules and WAF Managed Rules (and their
+   exceptions) in `modules/cloudflare_site/main.tf`
    and Redirect Rules in `envs/prod/preview.tf`, not in the dashboard; a rule added in the dashboard is deleted by
    the next apply (the plan shows it).
 3. Never apply a plan that destroys or replaces anything you did not mean to remove. Every Workers Custom Domain has

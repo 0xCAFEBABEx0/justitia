@@ -151,6 +151,40 @@ resource "cloudflare_zone_setting" "always_use_https" {
   value      = "on"
 }
 
+# WAF Managed Rules (Security > Security rules > Managed rules): the zone's entrypoint
+# ruleset for the http_request_firewall_managed phase. It runs the Cloudflare Free
+# Managed Ruleset, the one WAF managed ruleset the Free plan can deploy (Cloudflare
+# docs, WAF > Managed Rules > Availability), on every request to the zone: the site,
+# data_domain and the Preview hostnames alike.
+# - The rule names no ruleset version and sets no overrides, so it always runs the
+#   latest version with the actions Cloudflare chose: the rules Cloudflare adds,
+#   including emergency releases for new CVEs (WAF changelog), apply here as soon as
+#   they are published, with nothing to change in this configuration.
+# - Cloudflare documents this ruleset as deployed by default on Free zones, but on
+#   2026-12-19 the zone had no entrypoint ruleset for this phase, so Terraform created
+#   it. Written here, it stays on: if it is turned off or changed in the dashboard,
+#   the next plan shows it.
+# - Like the other rulesets here, it owns the whole phase, so a managed rule or WAF
+#   exception added in the dashboard is removed by the next apply (the plan shows it).
+# The Cloudflare Managed Ruleset and the OWASP Core Ruleset need a Pro plan or above.
+# The name cannot change without replacing the ruleset (see the cache rules above).
+resource "cloudflare_ruleset" "waf_managed" {
+  zone_id = var.cloudflare_zone_id
+  name    = "default"
+  kind    = "zone"
+  phase   = "http_request_firewall_managed"
+  rules = [{
+    description = "Cloudflare Free Managed Ruleset"
+    expression  = "true"
+    action      = "execute"
+    enabled     = true
+    action_parameters = {
+      # Cloudflare Free Managed Ruleset (Cloudflare docs, WAF > Managed Rules).
+      id = "77454fe2d30c4220b5701f6fdfb893ba"
+    }
+  }]
+}
+
 # Bot Fight Mode (Security > Bots) is on. It challenges automated clients, such as
 # GitHub's runners, on non-static file extensions (.json) but not on the static
 # ones (.txt), which is why the Publish workflow fetches only .txt files from
